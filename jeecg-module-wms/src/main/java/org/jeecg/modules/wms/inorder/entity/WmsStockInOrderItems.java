@@ -1,19 +1,16 @@
 package org.jeecg.modules.wms.inorder.entity;
 
-import java.io.Serializable;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.TableLogic;
-import org.jeecg.common.constant.ProvinceCityArea;
-import org.jeecg.common.util.SpringContextUtils;
-import lombok.Data;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import org.springframework.format.annotation.DateTimeFormat;
-import org.jeecgframework.poi.excel.annotation.Excel;
-import java.util.Date;
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.io.UnsupportedEncodingException;
+import lombok.Data;
+import org.jeecgframework.poi.excel.annotation.Excel;
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.io.Serializable;
 
 /**
  * @Description: 入库单明细
@@ -81,4 +78,6 @@ public class WmsStockInOrderItems implements Serializable {
 	@Excel(name = "状态", width = 15)
     @Schema(description = "状态")
     private java.lang.String status;
+    @TableField(exist = false)
+    private String productName;
 }

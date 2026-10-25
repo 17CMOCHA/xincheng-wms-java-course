@@ -7,10 +7,12 @@
 		FROM  wms_stock_in_order_items 
 		WHERE
 			 order_id = #{mainId} 	</delete>
-	
-	<select id="selectByMainId" parameterType="java.lang.String" resultType="org.jeecg.modules.wms.inorder.entity.WmsStockInOrderItems">
-		SELECT * 
-		FROM  wms_stock_in_order_items
-		WHERE
-			 order_id = #{mainId} 	</select>
+
+    <select id="selectByMainId" parameterType="java.lang.String"
+            resultType="org.jeecg.modules.wms.inorder.entity.WmsStockInOrderItems">
+        SELECT a.*,wp.product_code,wp.product_name
+        FROM  wms_stock_in_order_items a left join wms_products wp on a.product_id = wp.id
+        WHERE
+            a.order_id = #{mainId}
+    </select>
 </mapper>
