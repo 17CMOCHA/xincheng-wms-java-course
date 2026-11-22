@@ -145,5 +145,34 @@ public class WmsStockInOrdersServiceImpl extends ServiceImpl<WmsStockInOrdersMap
 			wmsStockInOrdersMapper.deleteById(id);
 		}
 	}
-	
+    @Override
+    public String updateReceivedStatus(String stockInOrderId) {
+
+        WmsStockInOrders wmsStockInOrders = getById(stockInOrderId);
+        //当前状态只有是收货中或审核通过时方可更新收货状态
+        if(!(WarehouseDictEnum.INBOUND_RECEIVING.getCode().equals(wmsStockInOrders .getStatus())
+                || WarehouseDictEnum.INBOUND_APPROVED.getCode().equals(wmsStockInOrders .getStatus()))){
+            throw new JeecgBootException("非收货中、审核通过状态入库单不允许更新收货状态");
+        }
+        // 1.查询该入库单的所有明细
+        List<WmsStockInOrderItems> stockInOrderItemsList = wmsStockInOrderItemsMapper.selectByMainId(stockInOrderId);
+
+        // 2.汇总数量
+        int totalCompletedQuantity   = stockInOrderItemsList.stream().mapToInt(WmsStockInOrderItems::getReceivedQuantity).sum();
+        int totalBadQuantity  = stockInOrderItemsList.stream().mapToInt(WmsStockInOrderItems::getDefectiveQuantity).sum();
+
+        // anyMatch：只要有一个明细没收完，入库单就还是"收货中"
+        boolean hasUnfinished   = stockInOrderItemsList.stream().anyMatch(item -> !item.getStatus().equals(WarehouseDictEnum.INBOUND_DETAIL_RECEIVED.getCode()));
+        String status = hasUnfinished ? WarehouseDictEnum.INBOUND_RECEIVING.getCode() : WarehouseDictEnum.INBOUND_RECEIVED.getCode();
+
+        // 3.更新入库单的不良品数量，良品数量，状态
+        //更新收货总量
+        WmsStockInOrders stockInOrdersUpdate = getById(stockInOrderId);
+        stockInOrdersUpdate.setTotalReceivedQuantity(totalCompletedQuantity);
+        //更新不良品数量
+        stockInOrdersUpdate.setTotalDefectiveQuantity(totalBadQuantity);
+        stockInOrdersUpdate.setStatus(status);
+        updateById(stockInOrdersUpdate);
+        return status;
+    }
 }

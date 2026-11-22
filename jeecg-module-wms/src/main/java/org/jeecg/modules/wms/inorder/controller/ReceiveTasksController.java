@@ -1,5 +1,6 @@
 package org.jeecg.modules.wms.inorder.controller;
 
+import com.alibaba.druid.util.StringUtils;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -102,8 +103,13 @@ public class ReceiveTasksController  {
     @AutoLog(value = "收货")
     @Operation(summary="收货")
     @RequiresPermissions("inorder:receive_task:addRecords")
-    @PostMapping(value = "/addRecords")
+    @PostMapping("/addRecords")
     public Result<String> addRecords(@RequestBody WmsTasksRecords wmsTasksRecords) {
+        // 前端传的"id"实际是任务ID，要转存到taskId字段
+        String taskId = wmsTasksRecords.getId();
+        wmsTasksRecords.setTaskId(taskId);
+        wmsTasksRecords.setId(null); // 清空ID，避免覆盖已有记录
+        wmsTasksService.receive(wmsTasksRecords);
         return Result.OK("添加成功！");
     }
 

@@ -1,5 +1,6 @@
 package org.jeecg.modules.wms.wmstasks.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.jeecg.common.exception.JeecgBootException;
@@ -10,8 +11,12 @@ import org.jeecg.modules.wms.inorder.entity.WmsStockInOrderItems;
 import org.jeecg.modules.wms.inorder.entity.WmsStockInOrders;
 import org.jeecg.modules.wms.inorder.service.IWmsStockInOrderItemsService;
 import org.jeecg.modules.wms.inorder.service.IWmsStockInOrdersService;
+import org.jeecg.modules.wms.warehouse.entity.WmsStorageLocations;
+import org.jeecg.modules.wms.warehouse.service.IWmsStorageLocationsService;
 import org.jeecg.modules.wms.wmstasks.entity.WmsTasks;
+import org.jeecg.modules.wms.wmstasks.entity.WmsTasksRecords;
 import org.jeecg.modules.wms.wmstasks.mapper.WmsTasksMapper;
+import org.jeecg.modules.wms.wmstasks.service.IWmsTasksRecordsService;
 import org.jeecg.modules.wms.wmstasks.service.IWmsTasksService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -35,7 +40,13 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
     @Autowired
     private IWmsStockInOrderItemsService stockInOrderItemsService; // 入库单明细Service
     @Autowired
-    private RedisUtil redisUtil; // 生成唯一任务号
+    private RedisUtil redisUtil;
+    // 生成唯一任务号
+    private WmsTasks wmsTasks;
+    @Autowired
+    private IWmsTasksRecordsService wmsTasksRecordsService;
+    @Autowired
+    private IWmsStorageLocationsService wmsStorageLocationsService;
 
     @Override
     @Transactional(rollbackFor = Exception.class) // 事务保证：任务创建+状态更新原子性
@@ -124,5 +135,145 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
         String seqStr = String.format("%05d", seq);
         // 5. 拼接任务号（如TSK2025120500001）
         return "TSK" + dateStr + seqStr;
+    }
+    @Transactional(rollbackFor = Exception.class)
+    public void receive(WmsTasksRecords wmsTasksRecords) {
+        // 步骤1：执行收货任务（记录+更新任务）
+        execute(wmsTasksRecords);
+        // 步骤2：更新入库单明细的数量和状态
+        stockInOrderItemsService.updateReceivedStatus(wmsTasks.getStockInOrderItemId());
+        // 步骤3：更新入库单的数量和状态
+        String inOrderStatus = stockInOrdersService.updateReceivedStatus(wmsTasks.getStockInOrderId());
+        // 步骤4：todo 更新库存
+        // 步骤5：若入库单收完，创建上架任务（todo后续实现）
+        if(WarehouseDictEnum.INBOUND_RECEIVED.getCode().equals(inOrderStatus)){
+            createPutawayTask(wmsTasksRecords.getStockInOrderId());
+        }
+    }
+    /**
+     * 创建上架任务
+     * @param
+     */
+    private void createPutawayTask(String orderId) {
+        // 1. 校验入库单状态：仅收货完成的入库单能创建上架任务
+        WmsStockInOrders stockInOrders = stockInOrdersService.getById(orderId);
+        if(!stockInOrders.getStatus().equals(WarehouseDictEnum.INBOUND_RECEIVED.getCode())){
+            return;
+        }
+
+        // 2. 查询该入库单的所有收货记录
+        WmsTasksRecords query = new WmsTasksRecords();
+        query.setStockInOrderId(orderId);
+        List<WmsTasksRecords> list = wmsTasksRecordsService.list(new LambdaQueryWrapper<>(WmsTasksRecords.class)
+                .eq(WmsTasksRecords::getStockInOrderId, orderId));
+
+        for (WmsTasksRecords receiveRecord : list) {
+            // 过滤不良品：不良品无需上架（通常存放在不良品区）
+            if(!WarehouseDictEnum.INVENTORY_ATTRIBUTE_GOOD.getCode().equals(receiveRecord.getInventoryAttribute())){
+                continue;
+            }
+
+            // 4. 为每条良品收货记录创建1条上架任务
+            WmsTasks putawayTask = new WmsTasks();
+            putawayTask.setTaskNumber(generateTaskCode());//任务编号
+            putawayTask.setTaskType(WarehouseDictEnum.TASK_TYPE_PUTAWAY.getCode());//上架任务
+            putawayTask.setTaskStatus(WarehouseDictEnum.TASK_STATUS_CREATED.getCode());//已创建
+            putawayTask.setCreateTime(new Date());
+            putawayTask.setStockInOrderId(receiveRecord.getStockInOrderId());
+            putawayTask.setStockInOrderItemId(receiveRecord.getStockInOrderItemId());
+            putawayTask.setProductId(receiveRecord.getProductId());
+            putawayTask.setQuantity(receiveRecord.getExecQuantity());//待上架数量为收货完成数量
+            putawayTask.setCompletedQuantity(0);
+            putawayTask.setSourceLocationCode(receiveRecord.getTargetLocationCode());//来源储位编码为收货目标储位编码
+            putawayTask.setSourceContainerCode(receiveRecord.getTargetContainerCode());//来源容器编码为收货目标容器编码
+            putawayTask.setTargetWarehouseId(receiveRecord.getTargetWarehouseId());
+            putawayTask.setBatchNumber(receiveRecord.getBatchNumber()); //批次号
+            putawayTask.setExpiryDate(receiveRecord.getExpiryDate());//保质期
+            putawayTask.setOperator(receiveRecord.getOperator()); //执行人
+            //执行人
+            putawayTask.setOperator(receiveRecord.getOperator());
+            save(putawayTask); // 插入任务表
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    protected void execute(WmsTasksRecords wmsTasksRecords) {
+        //约束1：总执行数量（已经执行的数量 + 本次要执行的数量）不能大于预期计划数
+        // 任务对象
+        String taskId = wmsTasksRecords.getTaskId();
+        WmsTasks wmsTasks = this.getById(taskId);
+
+        // 本次要执行的数量
+        Integer execQuantity = wmsTasksRecords.getExecQuantity();
+        // 预期收货数量
+        Integer expectedQuantity = wmsTasks.getQuantity();
+        // 已经执行的数量
+        Integer completedQuantity = wmsTasks.getCompletedQuantity();
+        // 已经执行的数量 + 本次要执行的数量 不能大于计划数量
+        if (completedQuantity + execQuantity > expectedQuantity) {
+            throw new JeecgBootException("总执行数量不能大于计划数量");
+        }
+
+        //约束2：不良品不能放在可售储位
+        // 获取前端传递的库存属性(良品还是不良品)
+        String inventoryAttribute = wmsTasksRecords.getInventoryAttribute();
+        // 获取前端传递的储位编码
+        String locationCode = wmsTasksRecords.getTargetLocationCode();
+        // 根据储位编码查询对应的储位记录（对象包含了是否可售）
+        // select * from wms_storage_locations where location_code = #{locationCode}
+        LambdaQueryWrapper<WmsStorageLocations> lambdaQueryWrapper = new LambdaQueryWrapper<WmsStorageLocations>()
+                .eq(WmsStorageLocations::getLocationCode, locationCode);
+        WmsStorageLocations wmsStorageLocations = wmsStorageLocationsService.getOne(lambdaQueryWrapper);
+        // 当前储位是否可售 1可售 0不可售
+        String isSellable = wmsStorageLocations.getIsSellable();
+        if ("1".equals(isSellable) && WarehouseDictEnum.INVENTORY_ATTRIBUTE_DEFECTIVE.getCode().equals(inventoryAttribute)) {
+            throw new JeecgBootException("不能将不良品存放在可售储位");
+        }
+
+        //1.添加任务执行记录
+        //拷贝执行任务的信息到任务记录对象、商品id,任务号,任务类型
+        //仓库id
+        wmsTasksRecords.setTargetWarehouseId(wmsTasks.getTargetWarehouseId());
+        //入库单id
+        wmsTasksRecords.setStockInOrderId(wmsTasks.getStockInOrderId());
+        //入库单明细id
+        wmsTasksRecords.setStockInOrderItemId(wmsTasks.getStockInOrderItemId());
+        //波次id 用于波次管理
+        wmsTasksRecords.setWaveOrderId(wmsTasks.getWaveOrderId());
+        //波次拣货明细id 用于波次管理
+        wmsTasksRecords.setWaveSkuSummaryId(wmsTasks.getWaveSkuSummaryId());
+        //任务id
+        wmsTasksRecords.setTaskId(wmsTasks.getId());
+        //商品 id
+        wmsTasksRecords.setProductId(wmsTasks.getProductId());
+        //任务编码
+        wmsTasksRecords.setTaskNumber(wmsTasks.getTaskNumber());
+        //任务类型
+        wmsTasksRecords.setTaskType(wmsTasks.getTaskType());
+        //执行时间
+        wmsTasksRecords.setOperationTime(new Date());
+        //执行人
+        wmsTasksRecords.setOperator(wmsTasks.getOperator());
+        boolean save = wmsTasksRecordsService.save(wmsTasksRecords);
+        if (!save) {
+            throw new JeecgBootException("添加任务执行记录失败");
+        }
+
+        //2.在任务表增加完成收货数量
+        boolean update = update(new LambdaUpdateWrapper<WmsTasks>()
+                .eq(WmsTasks::getId, taskId)
+                .setSql("completed_quantity = completed_quantity + " + execQuantity));
+        if (!update) {
+            throw new JeecgBootException("更新任务完成数量失败");
+        }
+
+        //3.更新任务状态，如果完成数量等于计划数量则任务状态更新为完成
+        WmsTasks taskDb = getById(taskId);
+        if (taskDb.getCompletedQuantity().equals(taskDb.getQuantity())) {
+            update(new LambdaUpdateWrapper<WmsTasks>()
+                    .eq(WmsTasks::getId, taskId)
+                    .set(WmsTasks::getTaskStatus, WarehouseDictEnum.TASK_STATUS_COMPLETED));
+        }
+
     }
 }

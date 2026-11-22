@@ -2,6 +2,7 @@ package org.jeecg.modules.wms.wmstasks.service;
 
 import org.jeecg.modules.wms.wmstasks.entity.WmsTasks;
 import com.baomidou.mybatisplus.extension.service.IService;
+import org.jeecg.modules.wms.wmstasks.entity.WmsTasksRecords;
 
 /**
  * @Description: 任务表
@@ -16,4 +17,9 @@ public interface IWmsTasksService extends IService<WmsTasks> {
      * @param operator 执行人ID（谁来执行收货）
      */
     void createReceiveTask(String inOrderId, String operator);
+    /**
+     * 收货
+     * @param wmsTasksRecords
+     */
+//    void receive(WmsTasksRecords wmsTasksRecords);
 }

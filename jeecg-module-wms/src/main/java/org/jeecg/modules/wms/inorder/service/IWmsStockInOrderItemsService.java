@@ -19,4 +19,5 @@ public interface IWmsStockInOrderItemsService extends IService<WmsStockInOrderIt
 	 * @return List<WmsStockInOrderItems>
 	 */
 	public List<WmsStockInOrderItems> selectByMainId(String mainId);
+    void updateReceivedStatus(String stockInOrderItemId);
 }
