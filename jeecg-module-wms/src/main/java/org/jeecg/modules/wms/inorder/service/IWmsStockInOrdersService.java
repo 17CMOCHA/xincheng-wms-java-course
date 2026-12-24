@@ -50,4 +50,12 @@ public interface IWmsStockInOrdersService extends IService<WmsStockInOrders> {
      * 更新入库单的数量和状态
      */
     String updateReceivedStatus(String stockInOrderId);
+
+    /**
+     * 更新入库单的上架状态：明细全部上架完成则为上架完成，否则为上架中
+     *
+     * @param stockInOrderId 入库单id
+     * @return 更新后的入库单状态
+     */
+    String updatePutawayStatus(String stockInOrderId);
 }

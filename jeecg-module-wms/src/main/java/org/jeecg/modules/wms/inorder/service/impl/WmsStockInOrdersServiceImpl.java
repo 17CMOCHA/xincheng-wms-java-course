@@ -175,4 +175,31 @@ public class WmsStockInOrdersServiceImpl extends ServiceImpl<WmsStockInOrdersMap
         updateById(stockInOrdersUpdate);
         return status;
     }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public String updatePutawayStatus(String stockInOrderId) {
+        WmsStockInOrders wmsStockInOrders = getById(stockInOrderId);
+        if (wmsStockInOrders == null) {
+            throw new JeecgBootException("入库单不存在：" + stockInOrderId);
+        }
+        // 只有在收货完成或上架中的入库单才能更新上架状态
+        if (!(WarehouseDictEnum.INBOUND_RECEIVED.getCode().equals(wmsStockInOrders.getStatus())
+                || WarehouseDictEnum.INBOUND_PUTAWAYING.getCode().equals(wmsStockInOrders.getStatus()))) {
+            throw new JeecgBootException("非收货完成、上架中状态入库单不允许更新上架状态");
+        }
+
+        // 1. 查该入库单的所有明细
+        List<WmsStockInOrderItems> stockInOrderItemsList = wmsStockInOrderItemsMapper.selectByMainId(stockInOrderId);
+        // 2. 只要还有明细没上架完，入库单就是上架中
+        boolean hasUnfinished = stockInOrderItemsList.stream()
+                .anyMatch(item -> !WarehouseDictEnum.INBOUND_DETAIL_PUTAWAYED.getCode().equals(item.getStatus()));
+        String status = hasUnfinished ? WarehouseDictEnum.INBOUND_PUTAWAYING.getCode() : WarehouseDictEnum.INBOUND_PUTAWAYED.getCode();
+
+        // 3. 更新入库单状态
+        update(new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<WmsStockInOrders>()
+                .eq(WmsStockInOrders::getId, stockInOrderId)
+                .set(WmsStockInOrders::getStatus, status));
+        return status;
+    }
 }

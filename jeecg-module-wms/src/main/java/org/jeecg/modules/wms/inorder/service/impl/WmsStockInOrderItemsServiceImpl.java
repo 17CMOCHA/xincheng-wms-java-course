@@ -1,6 +1,7 @@
 package org.jeecg.modules.wms.inorder.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.modules.wms.config.WarehouseDictEnum;
 import org.jeecg.modules.wms.inorder.entity.WmsStockInOrderItems;
 import org.jeecg.modules.wms.inorder.mapper.WmsStockInOrderItemsMapper;
@@ -54,5 +55,27 @@ public class WmsStockInOrderItemsServiceImpl extends ServiceImpl<WmsStockInOrder
         }
         this.updateById(stockInOrderItems);
 
+    }
+
+    @Override
+    public void updatePutawayStatus(String stockInOrderItemId) {
+        // 1. 查明细
+        WmsStockInOrderItems stockInOrderItems = this.getById(stockInOrderItemId);
+        if (stockInOrderItems == null) {
+            throw new JeecgBootException("入库单明细不存在：" + stockInOrderItemId);
+        }
+        // 2. 汇总该明细的上架记录（只认上架任务，免得把收货记录算进来）
+        List<WmsTasksRecords> records = wmsTasksRecordsService.list(new LambdaQueryWrapper<>(WmsTasksRecords.class)
+                .eq(WmsTasksRecords::getStockInOrderItemId, stockInOrderItemId)
+                .eq(WmsTasksRecords::getTaskType, WarehouseDictEnum.TASK_TYPE_PUTAWAY.getCode()));
+        int shelvedQuantity = records.stream().mapToInt(record -> record.getExecQuantity() == null ? 0 : record.getExecQuantity()).sum();
+
+        // 3. 回写已上架数量；良品全部上架后把明细置为上架完成
+        stockInOrderItems.setShelvedQuantity(shelvedQuantity);
+        if (stockInOrderItems.getReceivedQuantity() != null
+                && stockInOrderItems.getReceivedQuantity() <= shelvedQuantity) {
+            stockInOrderItems.setStatus(WarehouseDictEnum.INBOUND_DETAIL_PUTAWAYED.getCode());
+        }
+        this.updateById(stockInOrderItems);
     }
 }

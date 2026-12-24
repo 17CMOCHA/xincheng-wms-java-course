@@ -20,4 +20,11 @@ public interface IWmsStockInOrderItemsService extends IService<WmsStockInOrderIt
 	 */
 	public List<WmsStockInOrderItems> selectByMainId(String mainId);
     void updateReceivedStatus(String stockInOrderItemId);
+
+    /**
+     * 按上架记录回写明细的已上架数量，良品上完就把状态置上架完成
+     *
+     * @param stockInOrderItemId 入库单明细id
+     */
+    void updatePutawayStatus(String stockInOrderItemId);
 }
