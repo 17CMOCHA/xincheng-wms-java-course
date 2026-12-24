@@ -3,7 +3,10 @@ package org.jeecg.modules.wms.wmstasks.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.PageDTO;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.github.pagehelper.Page;
+import com.github.pagehelper.PageHelper;
 import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.util.DateUtils;
 import org.jeecg.common.util.RedisUtil;
@@ -315,8 +318,16 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
 
     @Override
     public IPage<WmsTasks> list(WmsTasks wmsTasks, Integer pageNo, Integer pageSize) {
-        // TODO 下一步实现：待上架任务列表查询（PageHelper + queryTaskList）
-        throw new UnsupportedOperationException("任务列表查询尚未实现");
+        // 分页交给 PageHelper，查询语句里已经关联好商品、货主、仓库和入库单号
+        Page<WmsTasks> page = PageHelper.startPage(pageNo, pageSize);
+        List<WmsTasks> list = baseMapper.queryTaskList(wmsTasks);
+        PageDTO<WmsTasks> pageDTO = new PageDTO<>();
+        pageDTO.setRecords(list);
+        pageDTO.setTotal(page.getTotal());
+        pageDTO.setSize(page.getPageSize());
+        pageDTO.setCurrent(page.getPageNum());
+        pageDTO.setPages(page.getPages());
+        return pageDTO;
     }
 
     @Override

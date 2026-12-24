@@ -2,4 +2,43 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.jeecg.modules.wms.wmstasks.mapper.WmsTasksMapper">
 
+    <!-- 任务列表，关联商品、货主、仓库和入库单，便于页面直接展示 -->
+    <select id="queryTaskList" resultType="org.jeecg.modules.wms.wmstasks.entity.WmsTasks">
+        SELECT
+            t.*,
+            w.warehouse_name AS warehouseName,
+            o.owner_name AS ownerName,
+            p.product_name AS productName,
+            i.order_number AS stockInOrderNumber
+        FROM wms_tasks t
+        LEFT JOIN wms_products p ON p.id = t.product_id
+        LEFT JOIN wms_cargo_owners o ON o.id = p.owner_id
+        LEFT JOIN wms_warehouses w ON w.id = t.target_warehouse_id
+        LEFT JOIN wms_stock_in_orders i ON i.id = t.stock_in_order_id
+        <where>
+            <if test="wmsTasks.taskType != null and wmsTasks.taskType != ''">
+                AND t.task_type = #{wmsTasks.taskType}
+            </if>
+            <if test="wmsTasks.taskStatus != null and wmsTasks.taskStatus != ''">
+                AND t.task_status = #{wmsTasks.taskStatus}
+            </if>
+            <if test="wmsTasks.operator != null and wmsTasks.operator != ''">
+                AND t.operator = #{wmsTasks.operator}
+            </if>
+            <if test="wmsTasks.taskNumber != null and wmsTasks.taskNumber != ''">
+                AND t.task_number LIKE CONCAT('%', #{wmsTasks.taskNumber}, '%')
+            </if>
+            <if test="wmsTasks.productName != null and wmsTasks.productName != ''">
+                AND p.product_name LIKE CONCAT('%', #{wmsTasks.productName}, '%')
+            </if>
+            <if test="wmsTasks.ownerName != null and wmsTasks.ownerName != ''">
+                AND o.owner_name LIKE CONCAT('%', #{wmsTasks.ownerName}, '%')
+            </if>
+            <if test="wmsTasks.warehouseName != null and wmsTasks.warehouseName != ''">
+                AND w.warehouse_name LIKE CONCAT('%', #{wmsTasks.warehouseName}, '%')
+            </if>
+        </where>
+        ORDER BY t.create_time DESC
+    </select>
+
 </mapper>

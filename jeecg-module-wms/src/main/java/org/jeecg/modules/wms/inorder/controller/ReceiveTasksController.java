@@ -12,6 +12,7 @@ import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.common.aspect.annotation.AutoLog;
 import org.jeecg.common.system.query.QueryGenerator;
+import org.jeecg.modules.wms.config.WarehouseDictEnum;
 import org.jeecg.modules.wms.wmstasks.entity.WmsTasks;
 import org.jeecg.modules.wms.wmstasks.entity.WmsTasksRecords;
 import org.jeecg.modules.wms.wmstasks.service.IWmsTasksRecordsService;
@@ -51,6 +52,8 @@ public class ReceiveTasksController  {
                                                  @RequestParam(name="pageNo", defaultValue="1") Integer pageNo,
                                                  @RequestParam(name="pageSize", defaultValue="10") Integer pageSize,
                                                  HttpServletRequest req) {
+        // 只查收货任务，避免把上架任务混进来
+        wmsTasks.setTaskType(WarehouseDictEnum.TASK_TYPE_RECEIVING.getCode());
         QueryWrapper<WmsTasks> queryWrapper = QueryGenerator.initQueryWrapper(wmsTasks, req.getParameterMap());
         Page<WmsTasks> page = new Page<WmsTasks>(pageNo, pageSize);
         IPage<WmsTasks> pageList = wmsTasksService.page(page, queryWrapper);

@@ -14,4 +14,12 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  */
 public interface WmsTasksMapper extends BaseMapper<WmsTasks> {
 
+    /**
+     * 查询任务列表，顺带把商品、货主、仓库和入库单号带出来
+     *
+     * @param wmsTasks 查询条件
+     * @return 任务列表
+     */
+    List<WmsTasks> queryTaskList(@Param("wmsTasks") WmsTasks wmsTasks);
+
 }
