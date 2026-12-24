@@ -13,3 +13,8 @@ os_del.cmd
 os_del_doc.cmd
 .svn
 derby.log
+
+## 代码生成器输出到 java 源码目录的前端页面，不纳入版本管理
+jeecg-module-wms/src/main/java/org/jeecg/modules/**/vue3/
+jeecg-module-wms/src/main/java/org/jeecg/modules/**/uniapp/
+jeecg-module-wms/src/main/java/org/jeecg/modules/**/uniapp3/
