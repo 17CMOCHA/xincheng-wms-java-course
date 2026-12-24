@@ -1,5 +1,6 @@
 package org.jeecg.modules.wms.wmstasks.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.jeecg.modules.wms.wmstasks.entity.WmsTasks;
 import com.baomidou.mybatisplus.extension.service.IService;
 import org.jeecg.modules.wms.wmstasks.entity.WmsTasksRecords;
@@ -22,4 +23,15 @@ public interface IWmsTasksService extends IService<WmsTasks> {
      * @param wmsTasksRecords
      */
     void receive(WmsTasksRecords wmsTasksRecords);
+
+    /**
+     * 任务分页查询（收货、上架共用）
+     */
+    IPage<WmsTasks> list(WmsTasks wmsTasks, Integer pageNo, Integer pageSize);
+
+    /**
+     * 上架
+     * @param wmsTasksRecords
+     */
+    void putaway(WmsTasksRecords wmsTasksRecords);
 }

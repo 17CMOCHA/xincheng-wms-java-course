@@ -1,6 +1,7 @@
 package org.jeecg.modules.wms.inventory.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import org.jeecg.modules.wms.inventory.entity.WmsInventory;
 import org.jeecg.modules.wms.inventory.mapper.WmsInventoryMapper;
@@ -33,5 +34,11 @@ public class WmsInventoryServiceImpl extends ServiceImpl<WmsInventoryMapper, Wms
 
         // 返回唯一的库存记录（因为有唯一约束，最多一条）
         return getOne(query);
+    }
+
+    @Override
+    public IPage<WmsInventory> queryList(WmsInventory wmsInventory, Integer pageNo, Integer pageSize) {
+        // TODO 下一步实现：PageHelper + queryList 关联查询
+        throw new UnsupportedOperationException("库存查询尚未实现");
     }
 }

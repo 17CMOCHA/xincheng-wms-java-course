@@ -57,10 +57,8 @@ public class PutawayTasksController {
                                                  @RequestParam(name="pageSize", defaultValue="10") Integer pageSize,
                                                  HttpServletRequest req) {
        // 1. 关键：设置任务类型为"上架任务"，过滤其他任务
-       wmsTasks.setTaskType(WarehouseDictEnum.TASK_TYPE_PUTAWAY.getCode());
-       // 2. 设置执行人=当前登录用户（仅查自己的任务）
-       LoginUser sysUser = (LoginUser) SecurityUtils.getSubject().getPrincipal();
-       //todo 设置任务类型为上架任务
+       wmsTasksRecords.setTaskType(WarehouseDictEnum.TASK_TYPE_PUTAWAY.getCode());
+       // 2. 分页查询上架记录
        IPage<WmsTasksRecords> records = wmsTasksRecordsService.pageList(wmsTasksRecords, pageNo, pageSize);
        return Result.OK(records);
    }

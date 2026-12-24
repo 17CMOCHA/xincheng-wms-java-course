@@ -2,6 +2,7 @@ package org.jeecg.modules.wms.wmstasks.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.util.DateUtils;
@@ -43,8 +44,6 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
     private IWmsStockInOrderItemsService stockInOrderItemsService; // 入库单明细Service
     @Autowired
     private RedisUtil redisUtil;
-    // 生成唯一任务号
-    private WmsTasks wmsTasks;
     @Autowired
     private IWmsTasksRecordsService wmsTasksRecordsService;
     @Autowired
@@ -142,7 +141,7 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
     @Transactional(rollbackFor = Exception.class)
     public void receive(WmsTasksRecords wmsTasksRecords) {
         // 步骤1：执行收货任务（记录+更新任务）
-        execute(wmsTasksRecords);
+        WmsTasks wmsTasks = execute(wmsTasksRecords);
         // 步骤2：更新入库单明细的数量和状态
         stockInOrderItemsService.updateReceivedStatus(wmsTasks.getStockInOrderItemId());
         // 步骤3：更新入库单的数量和状态
@@ -219,18 +218,24 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
     }
 
     @Transactional(rollbackFor = Exception.class)
-    protected void execute(WmsTasksRecords wmsTasksRecords) {
+    protected WmsTasks execute(WmsTasksRecords wmsTasksRecords) {
         //约束1：总执行数量（已经执行的数量 + 本次要执行的数量）不能大于预期计划数
         // 任务对象
         String taskId = wmsTasksRecords.getTaskId();
         WmsTasks wmsTasks = this.getById(taskId);
+        if (wmsTasks == null) {
+            throw new JeecgBootException("任务不存在：" + taskId);
+        }
 
         // 本次要执行的数量
         Integer execQuantity = wmsTasksRecords.getExecQuantity();
+        if (execQuantity == null || execQuantity <= 0) {
+            throw new JeecgBootException("执行数量必须大于0");
+        }
         // 预期收货数量
         Integer expectedQuantity = wmsTasks.getQuantity();
         // 已经执行的数量
-        Integer completedQuantity = wmsTasks.getCompletedQuantity();
+        Integer completedQuantity = wmsTasks.getCompletedQuantity() == null ? 0 : wmsTasks.getCompletedQuantity();
         // 已经执行的数量 + 本次要执行的数量 不能大于计划数量
         if (completedQuantity + execQuantity > expectedQuantity) {
             throw new JeecgBootException("总执行数量不能大于计划数量");
@@ -246,6 +251,9 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
         LambdaQueryWrapper<WmsStorageLocations> lambdaQueryWrapper = new LambdaQueryWrapper<WmsStorageLocations>()
                 .eq(WmsStorageLocations::getLocationCode, locationCode);
         WmsStorageLocations wmsStorageLocations = wmsStorageLocationsService.getOne(lambdaQueryWrapper);
+        if (wmsStorageLocations == null) {
+            throw new JeecgBootException("目的储位不存在：" + locationCode);
+        }
         // 当前储位是否可售 1可售 0不可售
         String isSellable = wmsStorageLocations.getIsSellable();
         if ("1".equals(isSellable) && WarehouseDictEnum.INVENTORY_ATTRIBUTE_DEFECTIVE.getCode().equals(inventoryAttribute)) {
@@ -294,8 +302,22 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
         if (taskDb.getCompletedQuantity().equals(taskDb.getQuantity())) {
             update(new LambdaUpdateWrapper<WmsTasks>()
                     .eq(WmsTasks::getId, taskId)
-                    .set(WmsTasks::getTaskStatus, WarehouseDictEnum.TASK_STATUS_COMPLETED));
+                    .set(WmsTasks::getTaskStatus, WarehouseDictEnum.TASK_STATUS_COMPLETED.getCode())
+                    .set(WmsTasks::getCompletedAt, new Date()));
         }
 
+        return taskDb;
+    }
+
+    @Override
+    public IPage<WmsTasks> list(WmsTasks wmsTasks, Integer pageNo, Integer pageSize) {
+        // TODO 下一步实现：待上架任务列表查询（PageHelper + queryTaskList）
+        throw new UnsupportedOperationException("任务列表查询尚未实现");
+    }
+
+    @Override
+    public void putaway(WmsTasksRecords wmsTasksRecords) {
+        // TODO 下一步实现：上架，库存从暂存位转移到目标储位
+        throw new UnsupportedOperationException("上架功能尚未实现");
     }
 }
