@@ -13,6 +13,7 @@ import org.jeecg.modules.wms.inorder.entity.WmsStockInOrders;
 import org.jeecg.modules.wms.inorder.service.IWmsStockInOrderItemsService;
 import org.jeecg.modules.wms.inorder.service.IWmsStockInOrdersService;
 import org.jeecg.modules.wms.inventory.service.IWmsInventoryTransService;
+import org.jeecg.modules.wms.inventory.service.impl.WmsInventoryTransByReceiving;
 import org.jeecg.modules.wms.inventory.vo.WmsInventoryTransParam;
 import org.jeecg.modules.wms.warehouse.entity.WmsStorageLocations;
 import org.jeecg.modules.wms.warehouse.service.IWmsStorageLocationsService;
@@ -48,8 +49,9 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
     private IWmsTasksRecordsService wmsTasksRecordsService;
     @Autowired
     private IWmsStorageLocationsService wmsStorageLocationsService;
-//    @Autowired
-//    private IWmsInventoryTransService  wmsInventoryTransByReceiving;
+    // 收货场景的库存变更实现（后续还有上架实现，这里按具体类注入，避免接口多实现冲突）
+    @Autowired
+    private WmsInventoryTransByReceiving wmsInventoryTransByReceiving;
     @Override
     @Transactional(rollbackFor = Exception.class) // 事务保证：任务创建+状态更新原子性
     public void createReceiveTask(String inOrderId, String operator) {
@@ -147,26 +149,28 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
         // 步骤3：更新入库单的数量和状态
         String inOrderStatus = stockInOrdersService.updateReceivedStatus(wmsTasks.getStockInOrderId());
         // 步骤4：todo 更新库存
-        // 步骤5：若入库单收完，创建上架任务（todo后续实现）
-//        // -------------------------- 新增：同步库存 ------------------------
-//        // 4.更新库存
-//        WmsInventoryTransParam inventoryTransParam = new WmsInventoryTransParam();
-//        inventoryTransParam.setProductId(wmsTasksRecords.getProductId());
-//        inventoryTransParam.setExecQuantity(wmsTasksRecords.getExecQuantity());
-//        inventoryTransParam.setWarehouseId(wmsTasksRecords.getTargetWarehouseId());
-//        inventoryTransParam.setTargetLocationCode(wmsTasksRecords.getTargetLocationCode());
-//        inventoryTransParam.setBatchNumber(wmsTasksRecords.getBatchNumber());
-//        inventoryTransParam.setExpiryDate(wmsTasksRecords.getExpiryDate());
-//        inventoryTransParam.setTransactionType(WarehouseDictEnum.INVENTORY_RECEIVING.getCode());
-//        inventoryTransParam.setRemarks("收货,向库存新增记录,入库单:"+wmsTasksRecords.getStockInOrderId());
-//        //保质期到期日
-//        inventoryTransParam.setExpiryDate(wmsTasksRecords.getExpiryDate());
-//        //入库时间
-//        inventoryTransParam.setOperationTime(wmsTasksRecords.getOperationTime());
-//        // 良品→可售（1）；不良品→不可售（0）
-//        inventoryTransParam.setIsSellable(WarehouseDictEnum.INVENTORY_ATTRIBUTE_GOOD.getCode().equals(wmsTasksRecords.getInventoryAttribute()) ? "1" : "0");
-//        wmsInventoryTransByReceiving.transfer(inventoryTransParam);
+        // 步骤4：同步库存（数量写进库存表，同时留一条库存变更记录）
+        // 说明：这里存的是“收货暂存位”的库存，等上架完成再转移到正式储位
+        WmsInventoryTransParam inventoryTransParam = new WmsInventoryTransParam();
+        inventoryTransParam.setProductId(wmsTasks.getProductId());
+        inventoryTransParam.setExecQuantity(wmsTasksRecords.getExecQuantity());
+        inventoryTransParam.setWarehouseId(wmsTasks.getTargetWarehouseId());
+        inventoryTransParam.setTargetLocationCode(wmsTasksRecords.getTargetLocationCode());
+        inventoryTransParam.setBatchNumber(wmsTasksRecords.getBatchNumber());
+        //保质期到期日
+        inventoryTransParam.setExpiryDate(wmsTasksRecords.getExpiryDate());
+        inventoryTransParam.setTransactionType(WarehouseDictEnum.INVENTORY_RECEIVING.getCode());
+        //入库时间
+        inventoryTransParam.setOperationTime(wmsTasksRecords.getOperationTime());
+        inventoryTransParam.setOperator(wmsTasks.getOperator());
+        // 备注只传入库单号，trans 内部会拼成“收货,向库存新增记录,入库单:xxx”
+        inventoryTransParam.setRemarks(wmsTasks.getStockInOrderId());
+        // 良品→可售（1）；不良品→不可售（0）
+        inventoryTransParam.setIsSellable(WarehouseDictEnum.INVENTORY_ATTRIBUTE_GOOD.getCode()
+                .equals(wmsTasksRecords.getInventoryAttribute()) ? "1" : "0");
+        wmsInventoryTransByReceiving.transfer(inventoryTransParam);
 
+        // 步骤5：若入库单收完，创建上架任务
         if(WarehouseDictEnum.INBOUND_RECEIVED.getCode().equals(inOrderStatus)){
             createPutawayTask(wmsTasksRecords.getStockInOrderId());
         }
