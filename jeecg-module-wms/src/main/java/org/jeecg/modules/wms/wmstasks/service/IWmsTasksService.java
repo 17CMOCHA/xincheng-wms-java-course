@@ -21,5 +21,5 @@ public interface IWmsTasksService extends IService<WmsTasks> {
      * 收货
      * @param wmsTasksRecords
      */
-//    void receive(WmsTasksRecords wmsTasksRecords);
+    void receive(WmsTasksRecords wmsTasksRecords);
 }
