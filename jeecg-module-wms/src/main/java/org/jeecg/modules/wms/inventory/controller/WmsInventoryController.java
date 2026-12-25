@@ -69,10 +69,9 @@ public class WmsInventoryController extends JeecgController<WmsInventory, IWmsIn
 								   @RequestParam(name="pageNo", defaultValue="1") Integer pageNo,
 								   @RequestParam(name="pageSize", defaultValue="10") Integer pageSize,
 								   HttpServletRequest req) {
-        QueryWrapper<WmsInventory> queryWrapper = QueryGenerator.initQueryWrapper(wmsInventory, req.getParameterMap());
-		Page<WmsInventory> page = new Page<WmsInventory>(pageNo, pageSize);
-		IPage<WmsInventory> pageList = wmsInventoryService.page(page, queryWrapper);
-		return Result.OK(pageList);
+        // 关联查询商品、货主、储位、库区和仓库后分页返回
+        IPage<WmsInventory> pageList = wmsInventoryService.queryList(wmsInventory, pageNo, pageSize);
+        return Result.OK(pageList);
 	}
 	
 	/**

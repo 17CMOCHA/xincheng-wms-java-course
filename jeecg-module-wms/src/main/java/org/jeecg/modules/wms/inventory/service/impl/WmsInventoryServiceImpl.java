@@ -3,12 +3,17 @@ package org.jeecg.modules.wms.inventory.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
+import com.baomidou.mybatisplus.extension.plugins.pagination.PageDTO;
+import com.github.pagehelper.Page;
+import com.github.pagehelper.PageHelper;
 import org.jeecg.modules.wms.inventory.entity.WmsInventory;
 import org.jeecg.modules.wms.inventory.mapper.WmsInventoryMapper;
 import org.jeecg.modules.wms.inventory.service.IWmsInventoryService;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+
+import java.util.List;
 
 /**
  * @Description: 库存表
@@ -38,7 +43,15 @@ public class WmsInventoryServiceImpl extends ServiceImpl<WmsInventoryMapper, Wms
 
     @Override
     public IPage<WmsInventory> queryList(WmsInventory wmsInventory, Integer pageNo, Integer pageSize) {
-        // TODO 下一步实现：PageHelper + queryList 关联查询
-        throw new UnsupportedOperationException("库存查询尚未实现");
+        // 分页交给 PageHelper，查询语句里已经关联好商品、货主、储位、库区和仓库
+        Page<WmsInventory> page = PageHelper.startPage(pageNo, pageSize);
+        List<WmsInventory> list = baseMapper.queryList(wmsInventory);
+        PageDTO<WmsInventory> pageDTO = new PageDTO<>();
+        pageDTO.setRecords(list);
+        pageDTO.setTotal(page.getTotal());
+        pageDTO.setSize(page.getPageSize());
+        pageDTO.setCurrent(page.getPageNum());
+        pageDTO.setPages(page.getPages());
+        return pageDTO;
     }
 }

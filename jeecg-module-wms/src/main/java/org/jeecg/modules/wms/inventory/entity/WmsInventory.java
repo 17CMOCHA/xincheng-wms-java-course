@@ -5,6 +5,7 @@ import java.io.UnsupportedEncodingException;
 import java.util.Date;
 import java.math.BigDecimal;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.TableLogic;
@@ -103,9 +104,61 @@ public class WmsInventory implements Serializable {
 	/**是否可售*/
 	@Excel(name = "是否可售", width = 15)
     @Schema(description = "是否可售")
+    @Dict(dicCode = "yn")
     private java.lang.String isSellable;
 	/**仓库id*/
 	@Excel(name = "仓库id", width = 15)
     @Schema(description = "仓库id")
     private java.lang.String warehouseId;
+
+	/**仓库名称（关联查询带出，不在库存表里）*/
+	@TableField(exist = false)
+	@Excel(name = "仓库名称", width = 15)
+    @Schema(description = "仓库名称")
+    private java.lang.String warehouseName;
+	/**仓库编码（关联查询带出，不在库存表里）*/
+	@TableField(exist = false)
+    @Schema(description = "仓库编码")
+    private java.lang.String warehouseCode;
+	/**货主编码（关联查询带出，不在库存表里）*/
+	@TableField(exist = false)
+	@Excel(name = "货主编码", width = 15)
+    @Schema(description = "货主编码")
+    private java.lang.String ownerCode;
+	/**货主名称（关联查询带出，不在库存表里）*/
+	@TableField(exist = false)
+	@Excel(name = "货主名称", width = 15)
+    @Schema(description = "货主名称")
+    private java.lang.String ownerName;
+	/**商品编码（关联查询带出，不在库存表里）*/
+	@TableField(exist = false)
+	@Excel(name = "商品编码", width = 15)
+    @Schema(description = "商品编码")
+    private java.lang.String productCode;
+	/**商品名称（关联查询带出，不在库存表里）*/
+	@TableField(exist = false)
+	@Excel(name = "商品名称", width = 15)
+    @Schema(description = "商品名称")
+    private java.lang.String productName;
+	/**储位类型（关联查询带出，不在库存表里）*/
+	@TableField(exist = false)
+    @Schema(description = "储位类型")
+    private java.lang.String locationType;
+	/**储位类别（关联查询带出，不在库存表里）*/
+	@TableField(exist = false)
+    @Schema(description = "储位类别")
+    private java.lang.String locationCategory;
+	/**库区编码（关联查询带出，不在库存表里）*/
+	@TableField(exist = false)
+    @Schema(description = "库区编码")
+    private java.lang.String zoneCode;
+	/**库区名称（关联查询带出，不在库存表里）*/
+	@TableField(exist = false)
+	@Excel(name = "库区名称", width = 15)
+    @Schema(description = "库区名称")
+    private java.lang.String zoneName;
+	/**库区类型（关联查询带出，不在库存表里）*/
+	@TableField(exist = false)
+    @Schema(description = "库区类型")
+    private java.lang.String zoneType;
 }

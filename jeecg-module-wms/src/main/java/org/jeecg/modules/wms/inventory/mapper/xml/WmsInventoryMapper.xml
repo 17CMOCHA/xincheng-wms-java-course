@@ -2,4 +2,69 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.jeecg.modules.wms.inventory.mapper.WmsInventoryMapper">
 
+    <!-- 库存综合查询：库存表往下关联商品、货主，往上关联储位、库区、仓库 -->
+    <select id="queryList" resultType="org.jeecg.modules.wms.inventory.entity.WmsInventory">
+        SELECT
+            inv.*,
+            p.product_code AS productCode,
+            p.product_name AS productName,
+            o.owner_code AS ownerCode,
+            o.owner_name AS ownerName,
+            l.location_type AS locationType,
+            l.location_category AS locationCategory,
+            z.zone_code AS zoneCode,
+            z.zone_name AS zoneName,
+            z.zone_type AS zoneType,
+            w.warehouse_code AS warehouseCode,
+            w.warehouse_name AS warehouseName
+        FROM wms_inventory inv
+        LEFT JOIN wms_products p ON p.id = inv.product_id
+        LEFT JOIN wms_cargo_owners o ON o.id = COALESCE(inv.owner_id, p.owner_id)
+        LEFT JOIN wms_storage_locations l ON l.location_code = inv.location_code
+        LEFT JOIN wms_storage_zones z ON z.id = l.zone_id
+        LEFT JOIN wms_warehouses w ON w.id = COALESCE(l.warehouse_id, inv.warehouse_id)
+        <where>
+            <if test="wmsInventory.productId != null and wmsInventory.productId != ''">
+                AND inv.product_id = #{wmsInventory.productId}
+            </if>
+            <if test="wmsInventory.productCode != null and wmsInventory.productCode != ''">
+                AND p.product_code LIKE CONCAT('%', #{wmsInventory.productCode}, '%')
+            </if>
+            <if test="wmsInventory.productName != null and wmsInventory.productName != ''">
+                AND p.product_name LIKE CONCAT('%', #{wmsInventory.productName}, '%')
+            </if>
+            <if test="wmsInventory.ownerId != null and wmsInventory.ownerId != ''">
+                AND COALESCE(inv.owner_id, p.owner_id) = #{wmsInventory.ownerId}
+            </if>
+            <if test="wmsInventory.ownerCode != null and wmsInventory.ownerCode != ''">
+                AND o.owner_code LIKE CONCAT('%', #{wmsInventory.ownerCode}, '%')
+            </if>
+            <if test="wmsInventory.ownerName != null and wmsInventory.ownerName != ''">
+                AND o.owner_name LIKE CONCAT('%', #{wmsInventory.ownerName}, '%')
+            </if>
+            <if test="wmsInventory.locationCode != null and wmsInventory.locationCode != ''">
+                AND inv.location_code LIKE CONCAT('%', #{wmsInventory.locationCode}, '%')
+            </if>
+            <if test="wmsInventory.batchNumber != null and wmsInventory.batchNumber != ''">
+                AND inv.batch_number = #{wmsInventory.batchNumber}
+            </if>
+            <if test="wmsInventory.isSellable != null and wmsInventory.isSellable != ''">
+                AND inv.is_sellable = #{wmsInventory.isSellable}
+            </if>
+            <if test="wmsInventory.warehouseId != null and wmsInventory.warehouseId != ''">
+                AND COALESCE(l.warehouse_id, inv.warehouse_id) = #{wmsInventory.warehouseId}
+            </if>
+            <if test="wmsInventory.zoneType != null and wmsInventory.zoneType != ''">
+                AND z.zone_type = #{wmsInventory.zoneType}
+            </if>
+            <if test="wmsInventory.zoneCode != null and wmsInventory.zoneCode != ''">
+                AND z.zone_code = #{wmsInventory.zoneCode}
+            </if>
+            <if test="wmsInventory.locationType != null and wmsInventory.locationType != ''">
+                AND l.location_type = #{wmsInventory.locationType}
+            </if>
+        </where>
+        ORDER BY inv.stock_in_time DESC
+    </select>
+
 </mapper>
