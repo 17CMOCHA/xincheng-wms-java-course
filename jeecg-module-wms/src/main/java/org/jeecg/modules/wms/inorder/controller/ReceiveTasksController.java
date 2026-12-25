@@ -66,9 +66,10 @@ public class ReceiveTasksController  {
                                                   @RequestParam(name="pageNo", defaultValue="1") Integer pageNo,
                                                   @RequestParam(name="pageSize", defaultValue="10") Integer pageSize,
                                                   HttpServletRequest req) {
-        QueryWrapper<WmsTasksRecords> queryWrapper = QueryGenerator.initQueryWrapper(wmsTasksRecords, req.getParameterMap());
-        Page<WmsTasksRecords> page = new Page<WmsTasksRecords>(pageNo, pageSize);
-        IPage<WmsTasksRecords> pageList = wmsTasksRecordsService.page(page, queryWrapper);
+        // 1. 只查收货记录，避免和上架记录混在一起
+        wmsTasksRecords.setTaskType(WarehouseDictEnum.TASK_TYPE_RECEIVING.getCode());
+        // 2. 关联查询商品、货主、仓库和入库单号
+        IPage<WmsTasksRecords> pageList = wmsTasksRecordsService.pageList(wmsTasksRecords, pageNo, pageSize);
         return Result.OK(pageList);
     }
 

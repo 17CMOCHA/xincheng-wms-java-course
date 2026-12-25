@@ -5,11 +5,13 @@ import java.io.UnsupportedEncodingException;
 import java.util.Date;
 import java.math.BigDecimal;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import lombok.Data;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import org.jeecg.common.aspect.annotation.Dict;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.jeecgframework.poi.excel.annotation.Excel;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -60,6 +62,7 @@ public class WmsTasksRecords implements Serializable {
 	/**任务类型*/
 	@Excel(name = "任务类型", width = 15)
     @Schema(description = "任务类型")
+    @Dict(dicCode = "task_type")
     private java.lang.String taskType;
 	/**商品id*/
 	@Excel(name = "商品id", width = 15)
@@ -141,4 +144,25 @@ public class WmsTasksRecords implements Serializable {
 	@Excel(name = "目的仓库", width = 15)
     @Schema(description = "目的仓库")
     private java.lang.String targetWarehouseId;
+
+	/**仓库名称（关联查询带出，不在记录表里）*/
+	@TableField(exist = false)
+	@Excel(name = "仓库名称", width = 15)
+    @Schema(description = "仓库名称")
+    private java.lang.String warehouseName;
+	/**货主名称（关联查询带出，不在记录表里）*/
+	@TableField(exist = false)
+	@Excel(name = "货主名称", width = 15)
+    @Schema(description = "货主名称")
+    private java.lang.String ownerName;
+	/**商品名称（关联查询带出，不在记录表里）*/
+	@TableField(exist = false)
+	@Excel(name = "商品名称", width = 15)
+    @Schema(description = "商品名称")
+    private java.lang.String productName;
+	/**入库单号（关联查询带出，不在记录表里）*/
+	@TableField(exist = false)
+	@Excel(name = "入库单号", width = 15)
+    @Schema(description = "入库单号")
+    private java.lang.String stockInOrderNumber;
 }

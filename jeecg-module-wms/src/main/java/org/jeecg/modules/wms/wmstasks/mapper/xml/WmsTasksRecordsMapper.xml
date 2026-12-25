@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.jeecg.modules.wms.wmstasks.mapper.WmsTasksRecordsMapper">
+
+    <!-- 执行记录列表，收货记录和上架记录共用，关联商品、货主、仓库和入库单 -->
+    <select id="queryList" resultType="org.jeecg.modules.wms.wmstasks.entity.WmsTasksRecords">
+        SELECT
+            r.*,
+            w.warehouse_name AS warehouseName,
+            o.owner_name AS ownerName,
+            p.product_name AS productName,
+            i.order_number AS stockInOrderNumber
+        FROM wms_tasks_records r
+        LEFT JOIN wms_products p ON p.id = r.product_id
+        LEFT JOIN wms_cargo_owners o ON o.id = p.owner_id
+        LEFT JOIN wms_warehouses w ON w.id = r.target_warehouse_id
+        LEFT JOIN wms_stock_in_orders i ON i.id = r.stock_in_order_id
+        <where>
+            <if test="wmsTasksRecords.taskType != null and wmsTasksRecords.taskType != ''">
+                AND r.task_type = #{wmsTasksRecords.taskType}
+            </if>
+            <if test="wmsTasksRecords.taskNumber != null and wmsTasksRecords.taskNumber != ''">
+                AND r.task_number LIKE CONCAT('%', #{wmsTasksRecords.taskNumber}, '%')
+            </if>
+            <if test="wmsTasksRecords.taskId != null and wmsTasksRecords.taskId != ''">
+                AND r.task_id = #{wmsTasksRecords.taskId}
+            </if>
+            <if test="wmsTasksRecords.stockInOrderId != null and wmsTasksRecords.stockInOrderId != ''">
+                AND r.stock_in_order_id = #{wmsTasksRecords.stockInOrderId}
+            </if>
+            <if test="wmsTasksRecords.stockInOrderItemId != null and wmsTasksRecords.stockInOrderItemId != ''">
+                AND r.stock_in_order_item_id = #{wmsTasksRecords.stockInOrderItemId}
+            </if>
+            <if test="wmsTasksRecords.productName != null and wmsTasksRecords.productName != ''">
+                AND p.product_name LIKE CONCAT('%', #{wmsTasksRecords.productName}, '%')
+            </if>
+            <if test="wmsTasksRecords.ownerName != null and wmsTasksRecords.ownerName != ''">
+                AND o.owner_name LIKE CONCAT('%', #{wmsTasksRecords.ownerName}, '%')
+            </if>
+            <if test="wmsTasksRecords.batchNumber != null and wmsTasksRecords.batchNumber != ''">
+                AND r.batch_number = #{wmsTasksRecords.batchNumber}
+            </if>
+            <if test="wmsTasksRecords.operator != null and wmsTasksRecords.operator != ''">
+                AND r.operator = #{wmsTasksRecords.operator}
+            </if>
+        </where>
+        ORDER BY r.operation_time DESC
+    </select>
+
+</mapper>
